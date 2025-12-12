@@ -5,7 +5,7 @@ import { faBank, faBell, faCog, faSignOutAlt, faCheck, faTimes, faEye, faPapercl
 import { BarChart, Bar, PieChart, Pie, Cell, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import GroupLendingDashboard from './GroupLendingDashboard';
 import CreditScoringEngine from './CreditScoringEngine';
-import { sendChatMessage } from '../services/api';
+import { sendChatMessage, getBankerLoanApplications, updateLoanApplicationStatus } from '../services/api';
 
 const BankerDashboard = ({ onLogout }) => {
   const [showApplicationModal, setShowApplicationModal] = useState(false);
@@ -22,6 +22,30 @@ const BankerDashboard = ({ onLogout }) => {
   ]);
   const [chatInput, setChatInput] = useState('');
   const [chatLoading, setChatLoading] = useState(false);
+  const [applications, setApplications] = useState([]);
+  const [loadingApplications, setLoadingApplications] = useState(false);
+  // Fetch loan applications on mount
+  React.useEffect(() => {
+    const fetchApplications = async () => {
+      setLoadingApplications(true);
+      try {
+        const bankerId = localStorage.getItem('bankerId');
+        if (bankerId) {
+          const response = await getBankerLoanApplications(bankerId);
+          if (response.success && response.data) {
+            setApplications(response.data);
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching applications:', error);
+      } finally {
+        setLoadingApplications(false);
+      }
+    };
+    
+    fetchApplications();
+  }, []);
+
   const notifications = [
     { id: 1, message: '5 new loan applications submitted today', type: 'info', date: '2025-01-10' },
     { id: 2, message: 'Portfolio default rate decreased to 1.8%', type: 'success', date: '2025-01-09' },
@@ -43,53 +67,6 @@ const BankerDashboard = ({ onLogout }) => {
     activeLoans: 76,
     defaultRate: 2.3
   };
-
-  const applications = [
-    {
-      id: 'APP001',
-      farmerName: 'Rajesh Kumar',
-      farmId: 'FARM-001-2024',
-      amount: 50000,
-      purpose: 'Crop Production',
-      status: 'Under Review',
-      creditScore: 78,
-      submittedDate: '2024-12-08',
-      riskLevel: 'Low'
-    },
-    {
-      id: 'APP002',
-      farmerName: 'Priya Singh',
-      farmId: 'FARM-002-2024',
-      amount: 75000,
-      purpose: 'Equipment Purchase',
-      status: 'Pending Documentation',
-      creditScore: 65,
-      submittedDate: '2024-12-05',
-      riskLevel: 'Medium'
-    },
-    {
-      id: 'APP003',
-      farmerName: 'Amit Patel',
-      farmId: 'FARM-003-2024',
-      amount: 100000,
-      purpose: 'Irrigation System',
-      status: 'Approved',
-      creditScore: 85,
-      submittedDate: '2024-11-30',
-      riskLevel: 'Low'
-    },
-    {
-      id: 'APP004',
-      farmerName: 'Sunita Sharma',
-      farmId: 'FARM-004-2024',
-      amount: 40000,
-      purpose: 'Seeds & Fertilizers',
-      status: 'Rejected',
-      creditScore: 45,
-      submittedDate: '2024-11-25',
-      riskLevel: 'High'
-    },
-  ];
 
   const portfolioData = [
     { month: 'Jul', activeLoans: 45, disbursedAmount: 2200000 },
@@ -114,6 +91,36 @@ const BankerDashboard = ({ onLogout }) => {
   const handleApprove = (app) => {
     setSelectedApplication(app);
     setShowApprovalModal(true);
+  };
+
+  const handleStatusUpdate = async (applicationId, newStatus, remarks = '', rejectionReason = '') => {
+    try {
+      const statusData = {
+        status: newStatus,
+        approvalRemarks: remarks,
+        rejectionReason: rejectionReason
+      };
+      
+      const response = await updateLoanApplicationStatus(applicationId, statusData);
+      
+      if (response.success) {
+        // Refresh applications list
+        const bankerId = localStorage.getItem('bankerId');
+        if (bankerId) {
+          const updatedResponse = await getBankerLoanApplications(bankerId);
+          if (updatedResponse.success && updatedResponse.data) {
+            setApplications(updatedResponse.data);
+          }
+        }
+        setShowApprovalModal(false);
+        alert(`Application ${newStatus} successfully!`);
+      } else {
+        alert('Failed to update application status');
+      }
+    } catch (error) {
+      console.error('Error updating status:', error);
+      alert('Error updating application status');
+    }
   };
 
   const handleSendMessage = async () => {
@@ -312,75 +319,79 @@ const BankerDashboard = ({ onLogout }) => {
                 </div>
               </Card.Header>
               <Card.Body>
-                <div className="table-responsive">
-                  <Table hover>
-                    <thead className="bg-light">
-                      <tr>
-                        <th>Application ID</th>
-                        <th>Farmer Name</th>
-                        <th>Loan Amount</th>
-                        <th>Purpose</th>
-                        <th>Credit Score</th>
-                        <th>Status</th>
-                        <th>Risk Level</th>
-                        <th>Submitted</th>
-                        <th>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {applications.map((app) => (
-                        <tr key={app.id}>
-                          <td><strong>{app.id}</strong></td>
-                          <td>{app.farmerName}</td>
-                          <td>₹{app.amount.toLocaleString()}</td>
-                          <td>{app.purpose}</td>
-                          <td>
-                            <span className="badge bg-info">{app.creditScore}</span>
-                          </td>
-                          <td>
-                            <Badge bg={
-                              app.status === 'Approved' ? 'success' : 
-                              app.status === 'Rejected' ? 'danger' :
-                              app.status === 'Under Review' ? 'primary' :
-                              'warning'
-                            }>
-                              {app.status}
-                            </Badge>
-                          </td>
-                          <td>
-                            <Badge bg={
-                              app.riskLevel === 'Low' ? 'success' :
-                              app.riskLevel === 'High' ? 'danger' :
-                              'warning'
-                            }>
-                              {app.riskLevel}
-                            </Badge>
-                          </td>
-                          <td>{app.submittedDate}</td>
-                          <td>
-                            <Button 
-                              variant="outline-primary" 
-                              size="sm" 
-                              className="me-2"
-                              onClick={() => handleViewApplication(app)}
-                            >
-                              <FontAwesomeIcon icon={faEye} /> View
-                            </Button>
-                            {app.status === 'Under Review' && (
-                              <Button 
-                                variant="outline-success" 
-                                size="sm"
-                                onClick={() => handleApprove(app)}
-                              >
-                                <FontAwesomeIcon icon={faCheck} /> Review
-                              </Button>
-                            )}
-                          </td>
+                {loadingApplications ? (
+                  <div className="text-center py-5">
+                    <Spinner animation="border" variant="primary" />
+                    <p className="mt-2">Loading applications...</p>
+                  </div>
+                ) : applications.length === 0 ? (
+                  <div className="text-center py-5 text-muted">
+                    <p>No loan applications found</p>
+                  </div>
+                ) : (
+                  <div className="table-responsive">
+                    <Table hover>
+                      <thead className="bg-light">
+                        <tr>
+                          <th>Application Number</th>
+                          <th>Farmer Name</th>
+                          <th>Loan Amount</th>
+                          <th>Purpose</th>
+                          <th>Tenure</th>
+                          <th>Credit Score</th>
+                          <th>Status</th>
+                          <th>Submitted</th>
+                          <th>Actions</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </Table>
-                </div>
+                      </thead>
+                      <tbody>
+                        {applications.map((app) => (
+                          <tr key={app._id}>
+                            <td><strong>{app.applicationNumber}</strong></td>
+                            <td>{app.farmerId?.personalDetails?.fullName || 'N/A'}</td>
+                            <td>₹{app.loanAmount?.toLocaleString()}</td>
+                            <td>{app.loanPurpose}</td>
+                            <td>{app.tenure} months</td>
+                            <td>
+                              <span className="badge bg-info">{app.creditScore || 'N/A'}</span>
+                            </td>
+                            <td>
+                              <Badge bg={
+                                app.status === 'approved' ? 'success' : 
+                                app.status === 'rejected' ? 'danger' :
+                                app.status === 'under_review' ? 'primary' :
+                                app.status === 'disbursed' ? 'info' :
+                                'warning'
+                              }>
+                                {app.status?.replace('_', ' ').toUpperCase()}
+                              </Badge>
+                            </td>
+                            <td>{new Date(app.applicationDate).toLocaleDateString()}</td>
+                            <td>
+                              <Button 
+                                variant="outline-primary" 
+                                size="sm" 
+                                className="me-2"
+                                onClick={() => handleViewApplication(app)}
+                              >
+                                <FontAwesomeIcon icon={faEye} /> View
+                              </Button>
+                              {(app.status === 'submitted' || app.status === 'under_review') && (
+                                <Button 
+                                  variant="outline-success" 
+                                  size="sm"
+                                  onClick={() => handleApprove(app)}
+                                >
+                                  <FontAwesomeIcon icon={faCheck} /> Review
+                                </Button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </Table>
+                  </div>
+                )}
               </Card.Body>
             </Card>
           </Col>
@@ -469,20 +480,28 @@ const BankerDashboard = ({ onLogout }) => {
                 <h5 className="mb-3">Applicant Information</h5>
                 <Row>
                   <Col md={6} className="mb-2">
-                    <p className="text-muted small">Farmer Name</p>
-                    <p><strong>{selectedApplication.farmerName}</strong></p>
+                    <p className="text-muted small">Application Number</p>
+                    <p><strong>{selectedApplication.applicationNumber}</strong></p>
                   </Col>
                   <Col md={6} className="mb-2">
-                    <p className="text-muted small">Farm ID</p>
-                    <p><strong>{selectedApplication.farmId}</strong></p>
+                    <p className="text-muted small">Farmer Name</p>
+                    <p><strong>{selectedApplication.farmerId?.personalDetails?.fullName || 'N/A'}</strong></p>
                   </Col>
                   <Col md={6} className="mb-2">
                     <p className="text-muted small">Loan Amount</p>
-                    <p><strong>₹{selectedApplication.amount.toLocaleString()}</strong></p>
+                    <p><strong>₹{selectedApplication.loanAmount?.toLocaleString()}</strong></p>
+                  </Col>
+                  <Col md={6} className="mb-2">
+                    <p className="text-muted small">Tenure</p>
+                    <p><strong>{selectedApplication.tenure} months</strong></p>
                   </Col>
                   <Col md={6} className="mb-2">
                     <p className="text-muted small">Credit Score</p>
-                    <p><strong className="text-info">{selectedApplication.creditScore}</strong></p>
+                    <p><strong className="text-info">{selectedApplication.creditScore || 'N/A'}</strong></p>
+                  </Col>
+                  <Col md={6} className="mb-2">
+                    <p className="text-muted small">Interest Rate</p>
+                    <p><strong>{selectedApplication.interestRate}%</strong></p>
                   </Col>
                 </Row>
               </div>
@@ -492,15 +511,23 @@ const BankerDashboard = ({ onLogout }) => {
                 <Row>
                   <Col md={6} className="mb-2">
                     <p className="text-muted small">Purpose</p>
-                    <p><strong>{selectedApplication.purpose}</strong></p>
+                    <p><strong>{selectedApplication.loanPurpose}</strong></p>
                   </Col>
                   <Col md={6} className="mb-2">
-                    <p className="text-muted small">Risk Level</p>
+                    <p className="text-muted small">Status</p>
                     <p>
-                      <Badge bg={selectedApplication.riskLevel === 'Low' ? 'success' : selectedApplication.riskLevel === 'High' ? 'danger' : 'warning'}>
-                        {selectedApplication.riskLevel}
+                      <Badge bg={
+                        selectedApplication.status === 'approved' ? 'success' :
+                        selectedApplication.status === 'rejected' ? 'danger' :
+                        'warning'
+                      }>
+                        {selectedApplication.status?.replace('_', ' ').toUpperCase()}
                       </Badge>
                     </p>
+                  </Col>
+                  <Col md={12} className="mb-2">
+                    <p className="text-muted small">Application Date</p>
+                    <p><strong>{new Date(selectedApplication.applicationDate).toLocaleDateString()}</strong></p>
                   </Col>
                 </Row>
               </div>
@@ -646,7 +673,7 @@ const BankerDashboard = ({ onLogout }) => {
           {selectedApplication && (
             <>
               <div className="alert alert-info mb-4">
-                <strong>Application:</strong> {selectedApplication.id} | <strong>Amount:</strong> ₹{selectedApplication.amount.toLocaleString()} | <strong>Farmer:</strong> {selectedApplication.farmerName}
+                <strong>Application:</strong> {selectedApplication.applicationNumber} | <strong>Amount:</strong> ₹{selectedApplication.loanAmount?.toLocaleString()} | <strong>Farmer:</strong> {selectedApplication.farmerId?.personalDetails?.fullName || 'N/A'}
               </div>
 
               <Form>
@@ -658,41 +685,34 @@ const BankerDashboard = ({ onLogout }) => {
                       label="Approve"
                       name="decision"
                       id="approve"
+                      value="approved"
                       defaultChecked
                     />
                     <Form.Check
                       type="radio"
-                      label="Request Additional Documentation"
+                      label="Mark Under Review"
                       name="decision"
-                      id="additional"
+                      id="review"
+                      value="under_review"
                     />
                     <Form.Check
                       type="radio"
                       label="Reject"
                       name="decision"
                       id="reject"
+                      value="rejected"
                     />
                   </div>
                 </Form.Group>
 
                 <Form.Group className="mb-3">
-                  <Form.Label><strong>Approved Amount (₹)</strong></Form.Label>
-                  <Form.Control type="number" defaultValue={selectedApplication.amount} />
-                </Form.Group>
-
-                <Form.Group className="mb-3">
-                  <Form.Label><strong>Loan Tenure (Months)</strong></Form.Label>
-                  <Form.Control type="number" defaultValue="12" />
-                </Form.Group>
-
-                <Form.Group className="mb-3">
-                  <Form.Label><strong>Interest Rate (%)</strong></Form.Label>
-                  <Form.Control type="number" defaultValue="7.5" step="0.1" />
-                </Form.Group>
-
-                <Form.Group className="mb-3">
                   <Form.Label><strong>Comments/Remarks</strong></Form.Label>
-                  <Form.Control as="textarea" rows={3} placeholder="Add any comments or conditions..." />
+                  <Form.Control 
+                    as="textarea" 
+                    rows={3} 
+                    id="approvalRemarks"
+                    placeholder="Add any comments or conditions..." 
+                  />
                 </Form.Group>
               </Form>
             </>
@@ -700,11 +720,24 @@ const BankerDashboard = ({ onLogout }) => {
         </Modal.Body>
         <Modal.Footer>
           <Button variant="secondary" onClick={() => setShowApprovalModal(false)}>Cancel</Button>
-          <Button variant="danger" onClick={() => setShowApprovalModal(false)}>
+          <Button 
+            variant="danger" 
+            onClick={() => {
+              const remarks = document.getElementById('approvalRemarks')?.value || '';
+              handleStatusUpdate(selectedApplication._id, 'rejected', '', remarks);
+            }}
+          >
             <FontAwesomeIcon icon={faTimes} className="me-2" /> Reject
           </Button>
-          <Button variant="success" onClick={() => setShowApprovalModal(false)}>
-            <FontAwesomeIcon icon={faCheck} className="me-2" /> Approve
+          <Button 
+            variant="success" 
+            onClick={() => {
+              const remarks = document.getElementById('approvalRemarks')?.value || '';
+              const decision = document.querySelector('input[name="decision"]:checked')?.value || 'approved';
+              handleStatusUpdate(selectedApplication._id, decision, remarks);
+            }}
+          >
+            <FontAwesomeIcon icon={faCheck} className="me-2" /> Submit
           </Button>
         </Modal.Footer>
       </Modal>

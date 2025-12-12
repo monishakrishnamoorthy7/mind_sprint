@@ -10,7 +10,7 @@ import HarvestLinkedRepayment from './HarvestLinkedRepayment';
 import AlternativeDataDashboard from './AlternativeDataDashboard';
 import VoiceInput from './VoiceInput';
 import BackButton from './BackButton';
-import { sendChatMessage } from '../services/api';
+import { sendChatMessage, submitLoanApplication } from '../services/api';
 
 const FarmerDashboard = ({ onLogout }) => {
   const [showLoanModal, setShowLoanModal] = useState(false);
@@ -43,12 +43,76 @@ const FarmerDashboard = ({ onLogout }) => {
     purpose: '',
     tenure: ''
   });
+  const [loanSubmitting, setLoanSubmitting] = useState(false);
+  const [loanSubmitMessage, setLoanSubmitMessage] = useState(null);
   const notifications = [
     { id: 1, message: 'Your EMI of ₹5000 is due on 2025-01-15', type: 'warning', date: '2025-01-10' },
     { id: 2, message: 'Soil health card updated with latest NPK values', type: 'info', date: '2025-01-09' },
     { id: 3, message: 'New loan offer: ₹2L at 7.5% for equipment purchase', type: 'success', date: '2025-01-08' },
     { id: 4, message: 'Rainfall forecast: 45mm expected next week', type: 'info', date: '2025-01-07' },
   ];
+
+  const handleLoanSubmit = async () => {
+    setLoanSubmitting(true);
+    setLoanSubmitMessage(null);
+    
+    try {
+      // Get farmer ID from localStorage
+      const farmerId = localStorage.getItem('farmerId');
+      
+      if (!farmerId) {
+        setLoanSubmitMessage({ type: 'danger', text: 'Please log in to submit loan application' });
+        setLoanSubmitting(false);
+        return;
+      }
+      
+      // Validate form fields
+      if (!loanForm.loanAmount || loanForm.loanAmount <= 0) {
+        setLoanSubmitMessage({ type: 'warning', text: 'Please enter a valid loan amount' });
+        setLoanSubmitting(false);
+        return;
+      }
+      
+      if (!loanForm.purpose || loanForm.purpose === 'Select Purpose') {
+        setLoanSubmitMessage({ type: 'warning', text: 'Please select a purpose' });
+        setLoanSubmitting(false);
+        return;
+      }
+      
+      if (!loanForm.tenure || loanForm.tenure <= 0) {
+        setLoanSubmitMessage({ type: 'warning', text: 'Please enter a valid tenure' });
+        setLoanSubmitting(false);
+        return;
+      }
+      
+      const loanData = {
+        farmerId: farmerId,
+        loanAmount: parseFloat(loanForm.loanAmount),
+        loanPurpose: loanForm.purpose,
+        tenure: parseInt(loanForm.tenure)
+      };
+      
+      console.log('Submitting loan data:', loanData);
+      const response = await submitLoanApplication(loanData);
+      console.log('Response:', response);
+      
+      if (response.success) {
+        setLoanSubmitMessage({ type: 'success', text: `Loan application submitted successfully! Application Number: ${response.data.applicationNumber}` });
+        // Reset form
+        setLoanForm({ loanAmount: '', purpose: '', tenure: '' });
+        setTimeout(() => {
+          setShowLoanModal(false);
+          setLoanSubmitMessage(null);
+        }, 3000);
+      } else {
+        setLoanSubmitMessage({ type: 'danger', text: response.message || 'Failed to submit application' });
+      }
+    } catch {
+      setLoanSubmitMessage({ type: 'danger', text: 'Error submitting application. Please try again.' });
+    } finally {
+      setLoanSubmitting(false);
+    }
+  };
   const [settings, setSettings] = useState({
     emailNotifications: true,
     smsAlerts: true,
@@ -392,11 +456,11 @@ const FarmerDashboard = ({ onLogout }) => {
                   value={loanForm.purpose}
                   onChange={(e) => setLoanForm({...loanForm, purpose: e.target.value})}
                 >
-                  <option>Select Purpose</option>
-                  <option>Crop Production</option>
-                  <option>Equipment Purchase</option>
-                  <option>Irrigation</option>
-                  <option>Other</option>
+                  <option value="">Select Purpose</option>
+                  <option value="Crop Production">Crop Production</option>
+                  <option value="Equipment Purchase">Equipment Purchase</option>
+                  <option value="Irrigation">Irrigation</option>
+                  <option value="Other">Other</option>
                 </Form.Control>
                 <VoiceInput 
                   onVoiceInput={(text) => {
@@ -427,10 +491,21 @@ const FarmerDashboard = ({ onLogout }) => {
               </InputGroup>
             </Form.Group>
           </Form>
+          {loanSubmitMessage && (
+            <Alert variant={loanSubmitMessage.type} className="mt-3">
+              {loanSubmitMessage.text}
+            </Alert>
+          )}
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" onClick={() => setShowLoanModal(false)}>Close</Button>
-          <Button variant="success" onClick={() => setShowLoanModal(false)}>Submit Application</Button>
+          <Button variant="secondary" onClick={() => setShowLoanModal(false)} disabled={loanSubmitting}>Close</Button>
+          <Button 
+            variant="success" 
+            onClick={handleLoanSubmit}
+            disabled={loanSubmitting}
+          >
+            {loanSubmitting ? 'Submitting...' : 'Submit Application'}
+          </Button>
         </Modal.Footer>
       </Modal>
 
