@@ -10,8 +10,11 @@ const isMongoConnected = () => mongoose.connection.readyState === 1;
 
 router.post('/', async (req, res) => {
   try {
-    const { farmerId, bankerId, loanAmount, loanPurpose, tenure } = req.body;
-    if (!farmerId || !bankerId || !loanAmount || !loanPurpose || !tenure) {
+    let { farmerId, bankerId, loanAmount, loanPurpose, tenure } = req.body;
+    console.log('📝 Loan application received:', { farmerId, bankerId, loanAmount, loanPurpose, tenure });
+    
+    if (!farmerId || !loanAmount || !loanPurpose || !tenure) {
+      console.log('❌ Validation failed - missing fields');
       return res.status(400).json({ success: false, message: 'All fields required' });
     }
     
@@ -20,9 +23,22 @@ router.post('/', async (req, res) => {
     }
     
     const farmer = await Farmer.findById(farmerId);
-    const banker = await Banker.findById(bankerId);
-    if (!farmer || !banker) {
-      return res.status(404).json({ success: false, message: 'Not found' });
+    if (!farmer) {
+      return res.status(404).json({ success: false, message: 'Farmer not found' });
+    }
+    
+    // Auto-assign banker if not provided
+    if (!bankerId) {
+      const firstBanker = await Banker.findOne();
+      if (!firstBanker) {
+        return res.status(404).json({ success: false, message: 'No bankers available in system' });
+      }
+      bankerId = firstBanker._id;
+    } else {
+      const banker = await Banker.findById(bankerId);
+      if (!banker) {
+        return res.status(404).json({ success: false, message: 'Banker not found' });
+      }
     }
     const loanApplication = new LoanApplication({ farmerId, bankerId, loanAmount, loanPurpose, tenure, creditScore: farmer.creditScore });
     await loanApplication.save();
