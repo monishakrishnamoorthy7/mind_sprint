@@ -1,0 +1,64 @@
+.login-modal .modal-header {
+  border-bottom: 3px solid #28a745;
+  background: linear-gradient(135deg, #f8f9fa 0%, #e8f5e9 100%);
+}
+
+.login-modal .farmer-header {
+  border-bottom-color: #28a745;
+}
+
+.login-modal .banker-header {
+  border-bottom-color: #007bff;
+}
+
+.login-modal .modal-header.banker-header {
+  background: linear-gradient(135deg, #f8f9fa 0%, #e3f2fd 100%);
+  border-bottom-color: #007bff;
+}
+
+.login-modal .modal-title {
+  color: #333;
+  font-size: 1.5rem;
+}
+
+.login-modal .form-label {
+  color: #333;
+  margin-bottom: 0.75rem;
+}
+
+.login-modal .form-control {
+  border: 2px solid #e0e0e0;
+  border-radius: 8px;
+  transition: border-color 0.3s ease;
+}
+
+.login-modal .form-control:focus {
+  border-color: #28a745;
+  box-shadow: 0 0 0 0.2rem rgba(40, 167, 69, 0.25);
+}
+
+.login-modal .btn-success:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(40, 167, 69, 0.3);
+}
+
+.login-modal .btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(0, 123, 255, 0.3);
+}
+
+.login-modal .alert {
+  border-radius: 8px;
+  animation: slideDown 0.3s ease-out;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
