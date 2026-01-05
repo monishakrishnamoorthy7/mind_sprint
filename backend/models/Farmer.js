@@ -21,7 +21,15 @@ const farmerSchema = new mongoose.Schema({
   emailNotifications: { type: Boolean, default: true },
   smsNotifications: { type: Boolean, default: true },
   isActive: { type: Boolean, default: true },
-  lastLogin: { type: Date, default: null }
+  lastLogin: { type: Date, default: null },
+  resetPasswordToken: { type: String, select: false },
+  resetPasswordExpires: { type: Date, select: false },
+  kycDocuments: [{
+    name: String,
+    type: String,
+    url: String,
+    uploadedAt: Date
+  }]
 }, { timestamps: true });
 
 // Hash password before save; use async/await and return a Promise

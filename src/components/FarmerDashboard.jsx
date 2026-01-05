@@ -10,6 +10,7 @@ import HarvestLinkedRepayment from './HarvestLinkedRepayment';
 import AlternativeDataDashboard from './AlternativeDataDashboard';
 import VoiceInput from './VoiceInput';
 import BackButton from './BackButton';
+import UPIPaymentModal from './UPIPaymentModal';
 import { sendChatMessage, submitLoanApplication } from '../services/api';
 
 const FarmerDashboard = ({ onLogout }) => {
@@ -18,6 +19,10 @@ const FarmerDashboard = ({ onLogout }) => {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showChatbot, setShowChatbot] = useState(false);
+  const [showLanguageSelector, setShowLanguageSelector] = useState(false);
+  const [showLoanDetailModal, setShowLoanDetailModal] = useState(false);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [selectedLoan, setSelectedLoan] = useState(null);
   const [currentLanguage, setCurrentLanguage] = useState('en');
   const [activeTab, setActiveTab] = useState('dashboard');
   const [chatMessages, setChatMessages] = useState([]);
@@ -79,8 +84,8 @@ const FarmerDashboard = ({ onLogout }) => {
         return;
       }
       
-      if (!loanForm.tenure || loanForm.tenure <= 0) {
-        setLoanSubmitMessage({ type: 'warning', text: 'Please enter a valid tenure' });
+      if (!loanForm.tenure || isNaN(loanForm.tenure) || parseInt(loanForm.tenure) <= 0 || parseInt(loanForm.tenure) > 60) {
+        setLoanSubmitMessage({ type: 'warning', text: 'Please enter a valid tenure (1-60 months)' });
         setLoanSubmitting(false);
         return;
       }
@@ -113,6 +118,203 @@ const FarmerDashboard = ({ onLogout }) => {
       setLoanSubmitting(false);
     }
   };
+  // Chat message handler - extracted to avoid duplication
+  const handleSendMessage = async () => {
+    if (!chatInput.trim() || chatLoading) return;
+
+    const userMessage = chatInput.trim();
+    const newMsg = { id: chatMessages.length + 1, sender: 'user', text: userMessage };
+    
+    console.log('📤 Sending message:', userMessage);
+    
+    // Add user message immediately
+    setChatMessages(prev => [...prev, newMsg]);
+    setChatInput('');
+    setChatLoading(true);
+
+    try {
+      console.log('🔄 Calling chatbot API...');
+      const response = await sendChatMessage(userMessage, currentLanguage, { userType: 'farmer' });
+      console.log('📥 Chatbot response:', response);
+      
+      if (response.success && response.data) {
+        console.log('✅ Bot reply:', response.data.botResponse);
+        setChatMessages(prev => [...prev, { 
+          id: prev.length + 1, 
+          sender: 'bot', 
+          text: response.data.botResponse 
+        }]);
+      } else {
+        console.error('❌ Response not successful:', response);
+        setChatMessages(prev => [...prev, { 
+          id: prev.length + 1, 
+          sender: 'bot', 
+          text: 'Sorry, I encountered an error. Please try again.' 
+        }]);
+      }
+    } catch (error) {
+      console.error('💥 Chat error:', error);
+      setChatMessages(prev => [...prev, { 
+        id: prev.length + 1, 
+        sender: 'bot', 
+        text: 'Sorry, I\'m having trouble connecting. Please try again later.' 
+      }]);
+    } finally {
+      setChatLoading(false);
+      console.log('✅ Message handling complete');
+    }
+  };
+
+  // Handle View Loan Details - Generate and Download PDF
+  const handleViewLoan = (loan) => {
+    // Generate PDF content
+    const pdfContent = `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Loan Statement - ${loan.id}</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 40px; }
+    .header { text-align: center; border-bottom: 3px solid #28a745; padding-bottom: 20px; margin-bottom: 30px; }
+    .logo { color: #28a745; font-size: 24px; font-weight: bold; }
+    .title { color: #333; margin: 10px 0; }
+    .section { margin: 20px 0; padding: 15px; background: #f8f9fa; border-radius: 5px; }
+    .row { display: flex; justify-content: space-between; margin: 10px 0; }
+    .label { font-weight: bold; color: #666; }
+    .value { color: #333; }
+    .status { padding: 5px 15px; border-radius: 20px; display: inline-block; }
+    .status-active { background: #28a745; color: white; }
+    .status-closed { background: #6c757d; color: white; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+    th { background-color: #28a745; color: white; }
+    .footer { margin-top: 40px; padding-top: 20px; border-top: 2px solid #ddd; text-align: center; color: #666; font-size: 12px; }
+    .amount { color: #28a745; font-weight: bold; font-size: 18px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="logo">🌾 AGRO CREDEX</div>
+    <h2 class="title">Loan Statement</h2>
+    <p>Generated on: ${new Date().toLocaleDateString('en-IN')}</p>
+  </div>
+
+  <div class="section">
+    <h3>Loan Information</h3>
+    <div class="row">
+      <div><span class="label">Loan ID:</span> <span class="value">${loan.id}</span></div>
+      <div><span class="label">Status:</span> <span class="status ${loan.status === 'Active' ? 'status-active' : 'status-closed'}">${loan.status}</span></div>
+    </div>
+    <div class="row">
+      <div><span class="label">Loan Amount:</span> <span class="amount">₹${loan.amount.toLocaleString()}</span></div>
+      <div><span class="label">Disbursed Date:</span> <span class="value">${loan.disbursed}</span></div>
+    </div>
+    <div class="row">
+      <div><span class="label">EMI Amount:</span> <span class="value">₹${loan.emi.toLocaleString()}</span></div>
+      <div><span class="label">Next Payment:</span> <span class="value">${loan.nextPayment}</span></div>
+    </div>
+    <div class="row">
+      <div><span class="label">Interest Rate:</span> <span class="value">7.5% per annum</span></div>
+      <div><span class="label">Tenure:</span> <span class="value">12 months</span></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h3>Farmer Details</h3>
+    <div class="row">
+      <div><span class="label">Name:</span> <span class="value">Rajesh Kumar</span></div>
+      <div><span class="label">Farm ID:</span> <span class="value">FARM-001-2024</span></div>
+    </div>
+    <div class="row">
+      <div><span class="label">Location:</span> <span class="value">Punjab</span></div>
+      <div><span class="label">Land Holding:</span> <span class="value">2.5 Hectares</span></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h3>Payment History</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Payment Date</th>
+          <th>Amount Paid</th>
+          <th>Payment Method</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>15-Dec-2024</td>
+          <td>₹${loan.emi.toLocaleString()}</td>
+          <td>UPI</td>
+          <td>✓ Paid</td>
+        </tr>
+        <tr>
+          <td>15-Nov-2024</td>
+          <td>₹${loan.emi.toLocaleString()}</td>
+          <td>Net Banking</td>
+          <td>✓ Paid</td>
+        </tr>
+        <tr>
+          <td>15-Oct-2024</td>
+          <td>₹${loan.emi.toLocaleString()}</td>
+          <td>UPI</td>
+          <td>✓ Paid</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  ${loan.status === 'Active' ? `
+  <div class="section" style="background: #fff3cd; border-left: 4px solid #ffc107;">
+    <h3 style="color: #856404;">⚠️ Payment Reminder</h3>
+    <p>Your next EMI of <strong>₹${loan.emi.toLocaleString()}</strong> is due on <strong>${loan.nextPayment}</strong></p>
+    <p>Please ensure timely payment to maintain your credit score.</p>
+  </div>
+  ` : ''}
+
+  <div class="footer">
+    <p><strong>Agro Credex</strong> - Empowering Farmers with Financial Solutions</p>
+    <p>For support: support@agrocredex.com | +91-1800-XXX-XXXX</p>
+    <p>This is a computer-generated statement and does not require a signature.</p>
+  </div>
+</body>
+</html>
+    `;
+
+    // Create blob and download
+    const blob = new Blob([pdfContent], { type: 'text/html' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Loan_Statement_${loan.id}_${new Date().toISOString().split('T')[0]}.html`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+
+    // Also show modal for immediate viewing
+    setSelectedLoan(loan);
+    setShowLoanDetailModal(true);
+  };
+
+  // Simple handlePayNow - opens UPI Payment Modal
+  const handlePayNow = () => {
+    const activeLoan = loanHistory.find(loan => loan.status === 'Active');
+    if (!activeLoan) {
+      alert('No active loan found');
+      return;
+    }
+    setShowPaymentModal(true);
+  };
+
+  const handlePaymentSuccess = (paymentData) => {
+    console.log('Payment successful:', paymentData);
+    alert('✅ Payment successful! Your EMI has been paid.');
+    window.location.reload(); // Reload to show updated data
+  };
+
   const [settings, setSettings] = useState({
     emailNotifications: true,
     smsAlerts: true,
@@ -174,7 +376,7 @@ const FarmerDashboard = ({ onLogout }) => {
               <Button variant="outline-light" size="sm" className="me-2" onClick={() => setShowSettings(true)}>
                 <FontAwesomeIcon icon={faCog} />
               </Button>
-              <Button variant="outline-light" size="sm" className="me-2" title="Translate Page" onClick={() => setShowChatbot(true)}>
+              <Button variant="outline-light" size="sm" className="me-2" title="Select Language" onClick={() => setShowLanguageSelector(true)}>
                 <FontAwesomeIcon icon={faGlobe} /> {currentLanguage.toUpperCase()}
               </Button>
               <Button variant="outline-light" size="sm" onClick={onLogout}>
@@ -266,7 +468,7 @@ const FarmerDashboard = ({ onLogout }) => {
                 <div className="progress mb-3">
                   <ProgressBar now={75} label="75% Paid" />
                 </div>
-                <Button variant="success" className="w-100 mb-2">
+                <Button variant="success" className="w-100 mb-2" onClick={handlePayNow}>
                   <FontAwesomeIcon icon={faCreditCard} className="me-2" /> Pay Now
                 </Button>
                 <Button variant="outline-primary" className="w-100" onClick={() => setShowLoanModal(true)}>
@@ -368,7 +570,7 @@ const FarmerDashboard = ({ onLogout }) => {
                         <td>₹{loan.emi.toLocaleString()}</td>
                         <td>{loan.nextPayment}</td>
                         <td>
-                          <Button variant="sm" className="btn-sm">
+                          <Button variant="primary" size="sm" onClick={() => handleViewLoan(loan)}>
                             <FontAwesomeIcon icon={faDownload} /> View
                           </Button>
                         </td>
@@ -428,7 +630,7 @@ const FarmerDashboard = ({ onLogout }) => {
             <FontAwesomeIcon icon={faComments} className="me-2" />
             <span>Use the microphone button to speak your input!</span>
           </Alert>
-          <Form>
+          <div>
             <Form.Group className="mb-3">
               <Form.Label>Loan Amount Required (₹)</Form.Label>
               <InputGroup>
@@ -476,7 +678,9 @@ const FarmerDashboard = ({ onLogout }) => {
               <InputGroup>
                 <Form.Control 
                   type="number" 
-                  placeholder="12-24"
+                  placeholder="e.g., 12 or 24"
+                  min="1"
+                  max="60"
                   value={loanForm.tenure}
                   onChange={(e) => setLoanForm({...loanForm, tenure: e.target.value})}
                 />
@@ -490,7 +694,7 @@ const FarmerDashboard = ({ onLogout }) => {
                 />
               </InputGroup>
             </Form.Group>
-          </Form>
+          </div>
           {loanSubmitMessage && (
             <Alert variant={loanSubmitMessage.type} className="mt-3">
               {loanSubmitMessage.text}
@@ -663,7 +867,13 @@ const FarmerDashboard = ({ onLogout }) => {
           </div>
         </Modal.Body>
         <Modal.Footer className="bg-light">
-          <div className="w-100 d-flex gap-2">
+          <form 
+            className="w-100 d-flex gap-2" 
+            onSubmit={(e) => {
+              e.preventDefault(); // CRITICAL: Prevent form submission/page reload
+              handleSendMessage();
+            }}
+          >
             <Form.Control 
               type="text"
               size="sm"
@@ -671,105 +881,183 @@ const FarmerDashboard = ({ onLogout }) => {
               value={chatInput}
               disabled={chatLoading}
               onChange={(e) => setChatInput(e.target.value)}
-              onKeyPress={async (e) => {
-                if (e.key === 'Enter' && chatInput.trim() && !chatLoading) {
-                  const userMessage = chatInput.trim();
-                  const newMsg = { id: chatMessages.length + 1, sender: 'user', text: userMessage };
-                  setChatMessages([...chatMessages, newMsg]);
-                  setChatInput('');
-                  setChatLoading(true);
-                  
-                  try {
-                    const response = await sendChatMessage(userMessage, currentLanguage, { userType: 'farmer' });
-                    if (response.success && response.data) {
-                      setChatMessages(prev => [...prev, { 
-                        id: prev.length + 1, 
-                        sender: 'bot', 
-                        text: response.data.botResponse 
-                      }]);
-                    } else {
-                      setChatMessages(prev => [...prev, { 
-                        id: prev.length + 1, 
-                        sender: 'bot', 
-                        text: 'Sorry, I encountered an error. Please try again.' 
-                      }]);
-                    }
-                  } catch (error) {
-                    console.error('Chat error:', error);
-                    setChatMessages(prev => [...prev, { 
-                      id: prev.length + 1, 
-                      sender: 'bot', 
-                      text: 'Sorry, I\'m having trouble connecting. Please try again later.' 
-                    }]);
-                  } finally {
-                    setChatLoading(false);
-                  }
+              onKeyPress={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault(); // Prevent Enter from submitting form
+                  handleSendMessage();
                 }
               }}
             />
             <Button 
+              type="submit"
               variant="success" 
               size="sm" 
               disabled={chatLoading || !chatInput.trim()}
-              onClick={async () => {
-                if (chatInput.trim() && !chatLoading) {
-                  const userMessage = chatInput.trim();
-                  const newMsg = { id: chatMessages.length + 1, sender: 'user', text: userMessage };
-                  setChatMessages([...chatMessages, newMsg]);
-                  setChatInput('');
-                  setChatLoading(true);
-                  
-                  try {
-                    const response = await sendChatMessage(userMessage, currentLanguage, { userType: 'farmer' });
-                    if (response.success && response.data) {
-                      setChatMessages(prev => [...prev, { 
-                        id: prev.length + 1, 
-                        sender: 'bot', 
-                        text: response.data.botResponse 
-                      }]);
-                    } else {
-                      setChatMessages(prev => [...prev, { 
-                        id: prev.length + 1, 
-                        sender: 'bot', 
-                        text: 'Sorry, I encountered an error. Please try again.' 
-                      }]);
-                    }
-                  } catch (error) {
-                    console.error('Chat error:', error);
-                    setChatMessages(prev => [...prev, { 
-                      id: prev.length + 1, 
-                      sender: 'bot', 
-                      text: 'Sorry, I\'m having trouble connecting. Please try again later.' 
-                    }]);
-                  } finally {
-                    setChatLoading(false);
-                  }
-                }
-              }}
             >
               {chatLoading ? <Spinner animation="border" size="sm" /> : 'Send'}
             </Button>
-          </div>
+          </form>
         </Modal.Footer>
       </Modal>
 
       {/* Language Selector Modal */}
-      <Modal show={showChatbot && currentLanguage} onHide={() => setShowChatbot(false)} size="sm">
-        <Modal.Header closeButton className="bg-warning text-dark">
+      <Modal show={showLanguageSelector} onHide={() => setShowLanguageSelector(false)} size="sm" centered>
+        <Modal.Header closeButton className="bg-success text-white">
           <Modal.Title>
             <FontAwesomeIcon icon={faGlobe} className="me-2" /> Select Language
           </Modal.Title>
         </Modal.Header>
         <Modal.Body>
           <div className="d-grid gap-2">
-            <Button variant="outline-success" size="sm" onClick={() => { setCurrentLanguage('en'); setShowChatbot(false); }}>🇬🇧 English</Button>
-            <Button variant="outline-success" size="sm" onClick={() => { setCurrentLanguage('hi'); setShowChatbot(false); }}>🇮🇳 हिंदी</Button>
-            <Button variant="outline-success" size="sm" onClick={() => { setCurrentLanguage('pa'); setShowChatbot(false); }}>🇵🇰 ਪੰਜਾਬੀ</Button>
-            <Button variant="outline-success" size="sm" onClick={() => { setCurrentLanguage('ta'); setShowChatbot(false); }}>🇮🇳 தமிழ்</Button>
-            <Button variant="outline-success" size="sm" onClick={() => { setCurrentLanguage('mr'); setShowChatbot(false); }}>🇮🇳 मराठी</Button>
+            <Button 
+              variant={currentLanguage === 'en' ? 'success' : 'outline-success'} 
+              size="lg" 
+              onClick={() => { setCurrentLanguage('en'); setShowLanguageSelector(false); }}
+            >
+              🇬🇧 English
+            </Button>
+            <Button 
+              variant={currentLanguage === 'hi' ? 'success' : 'outline-success'} 
+              size="lg" 
+              onClick={() => { setCurrentLanguage('hi'); setShowLanguageSelector(false); }}
+            >
+              🇮🇳 हिंदी (Hindi)
+            </Button>
+            <Button 
+              variant={currentLanguage === 'pa' ? 'success' : 'outline-success'} 
+              size="lg" 
+              onClick={() => { setCurrentLanguage('pa'); setShowLanguageSelector(false); }}
+            >
+              🇮🇳 ਪੰਜਾਬੀ (Punjabi)
+            </Button>
+            <Button 
+              variant={currentLanguage === 'ta' ? 'success' : 'outline-success'} 
+              size="lg" 
+              onClick={() => { setCurrentLanguage('ta'); setShowLanguageSelector(false); }}
+            >
+              🇮🇳 தமிழ் (Tamil)
+            </Button>
+            <Button 
+              variant={currentLanguage === 'mr' ? 'success' : 'outline-success'} 
+              size="lg" 
+              onClick={() => { setCurrentLanguage('mr'); setShowLanguageSelector(false); }}
+            >
+              🇮🇳 मराठी (Marathi)
+            </Button>
           </div>
         </Modal.Body>
       </Modal>
+
+      {/* Loan Detail Modal */}
+      <Modal show={showLoanDetailModal} onHide={() => setShowLoanDetailModal(false)} size="lg">
+        <Modal.Header closeButton className="bg-success text-white">
+          <Modal.Title>
+            <FontAwesomeIcon icon={faClipboard} className="me-2" /> Loan Details
+          </Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          {selectedLoan && (
+            <div>
+              <Row className="mb-3">
+                <Col md={6}>
+                  <Card className="border-0 bg-light">
+                    <Card.Body>
+                      <h6 className="text-muted mb-2">Loan ID</h6>
+                      <h4 className="text-primary">{selectedLoan.id}</h4>
+                    </Card.Body>
+                  </Card>
+                </Col>
+                <Col md={6}>
+                  <Card className="border-0 bg-light">
+                    <Card.Body>
+                      <h6 className="text-muted mb-2">Status</h6>
+                      <h4>
+                        <Badge bg={selectedLoan.status === 'Active' ? 'success' : 'secondary'} style={{ fontSize: '1rem' }}>
+                          {selectedLoan.status}
+                        </Badge>
+                      </h4>
+                    </Card.Body>
+                  </Card>
+                </Col>
+              </Row>
+              
+              <Row className="mb-3">
+                <Col md={6}>
+                  <p className="mb-2"><strong>Loan Amount:</strong> <span className="text-success">₹{selectedLoan.amount.toLocaleString()}</span></p>
+                  <p className="mb-2"><strong>EMI Amount:</strong> <span className="text-primary">₹{selectedLoan.emi.toLocaleString()}</span></p>
+                  <p className="mb-2"><strong>Disbursed Date:</strong> {selectedLoan.disbursed}</p>
+                </Col>
+                <Col md={6}>
+                  <p className="mb-2"><strong>Next Payment:</strong> <span className="text-warning">{selectedLoan.nextPayment}</span></p>
+                  <p className="mb-2"><strong>Interest Rate:</strong> 7.5% p.a.</p>
+                  <p className="mb-2"><strong>Tenure:</strong> 12 months</p>
+                </Col>
+              </Row>
+
+              {selectedLoan.status === 'Active' && (
+                <Alert variant="info" className="mb-3">
+                  <FontAwesomeIcon icon={faBell} className="me-2" />
+                  Your next EMI of ₹{selectedLoan.emi.toLocaleString()} is due on {selectedLoan.nextPayment}
+                </Alert>
+              )}
+
+              <div className="bg-light p-3 rounded">
+                <h6 className="mb-3">Payment History</h6>
+                <Table striped bordered hover size="sm">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Amount Paid</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>2024-12-15</td>
+                      <td>₹{selectedLoan.emi.toLocaleString()}</td>
+                      <td><Badge bg="success">Paid</Badge></td>
+                    </tr>
+                    <tr>
+                      <td>2024-11-15</td>
+                      <td>₹{selectedLoan.emi.toLocaleString()}</td>
+                      <td><Badge bg="success">Paid</Badge></td>
+                    </tr>
+                    <tr>
+                      <td>2024-10-15</td>
+                      <td>₹{selectedLoan.emi.toLocaleString()}</td>
+                      <td><Badge bg="success">Paid</Badge></td>
+                    </tr>
+                  </tbody>
+                </Table>
+              </div>
+            </div>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          {selectedLoan && selectedLoan.status === 'Active' && (
+            <Button variant="success" onClick={() => {
+              setShowLoanDetailModal(false);
+              handlePayNow();
+            }}>
+              <FontAwesomeIcon icon={faCreditCard} className="me-2" />
+              Pay Now
+            </Button>
+          )}
+          <Button variant="secondary" onClick={() => setShowLoanDetailModal(false)}>
+            Close
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
+      {/* UPI Payment Modal */}
+      <UPIPaymentModal
+        show={showPaymentModal}
+        onHide={() => setShowPaymentModal(false)}
+        loanId={loanHistory.find(loan => loan.status === 'Active')?.id}
+        amount={loanData.nextEMI}
+        emiNumber={1}
+        onSuccess={handlePaymentSuccess}
+      />
     </div>
   );
 };

@@ -4,12 +4,14 @@ const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const Farmer = require('../models/Farmer');
 const auth = require('../middleware/auth');
+const { authLimiter, registerLimiter } = require('../middleware/rateLimiter');
+const { sendWelcomeEmail } = require('../utils/emailService');
 const router = express.Router();
 
 // Check if MongoDB is connected
 const isMongoConnected = () => mongoose.connection.readyState === 1;
 
-router.post('/register', async (req, res) => {
+router.post('/register', registerLimiter, async (req, res) => {
   try {
     const { firstName, lastName, email, phone, password, location, agristackId, primaryCrops } = req.body;
     
@@ -42,6 +44,13 @@ router.post('/register', async (req, res) => {
     const farmer = new Farmer({ firstName, lastName, email, phone, password, location, agristackId, primaryCrops });
     await farmer.save();
     console.log('✅ Farmer registered successfully:', farmer.email);
+    
+    // Send welcome email
+    const fullName = `${farmer.firstName} ${farmer.lastName}`;
+    sendWelcomeEmail(farmer.email, fullName, 'farmer').catch(err => 
+      console.log('Email send failed:', err.message)
+    );
+    
     res.status(201).json({ success: true, message: 'Registered successfully', data: farmer });
   } catch (error) {
     console.error('❌ Registration error:', error.message, error.stack);
@@ -49,7 +58,7 @@ router.post('/register', async (req, res) => {
   }
 });
 
-router.post('/login', async (req, res) => {
+router.post('/login', authLimiter, async (req, res) => {
   try {
     let { email, password } = req.body;
     if (!email || !password) {

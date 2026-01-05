@@ -45,7 +45,7 @@ const VoiceInput = ({ onVoiceInput, language = 'en-US', placeholder = 'Click mic
       });
       console.warn('Speech recognition not supported in this browser');
     }
-  }, [language, onVoiceInput]);
+  }, [language]); // Removed onVoiceInput from dependencies to prevent infinite re-renders
 
   const toggleListening = () => {
     if (!recognition) return;

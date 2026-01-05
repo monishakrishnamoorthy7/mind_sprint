@@ -1,0 +1,9 @@
+{
+  "test_mae": 27.73493750700416,
+  "test_rmse": 34.78789626721637,
+  "test_r2": 0.8134409530781268,
+  "risk_accuracy": 79.3,
+  "train_samples": 4000,
+  "test_samples": 1000,
+  "trained_date": "2026-01-04 15:03:12"
+}

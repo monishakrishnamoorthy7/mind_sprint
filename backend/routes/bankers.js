@@ -4,11 +4,13 @@ const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const Banker = require('../models/Banker');
 const auth = require('../middleware/auth');
+const { authLimiter, registerLimiter } = require('../middleware/rateLimiter');
+const { sendWelcomeEmail } = require('../utils/emailService');
 const router = express.Router();
 
 const isMongoConnected = () => mongoose.connection.readyState === 1;
 
-router.post('/register', async (req, res) => {
+router.post('/register', registerLimiter, async (req, res) => {
   try {
     const { bankName, branchName, bankCode, location, firstName, lastName, email, phone, licenseNumber, password } = req.body;
     
@@ -42,13 +44,20 @@ router.post('/register', async (req, res) => {
     const banker = new Banker({ bankName, branchName, bankCode, location, firstName, lastName, email, phone, licenseNumber, password });
     await banker.save();
     console.log('✅ Banker registered successfully:', banker.email);
+    
+    // Send welcome email
+    const fullName = `${banker.firstName} ${banker.lastName}`;
+    sendWelcomeEmail(banker.email, fullName, 'banker').catch(err => 
+      console.log('Email send failed:', err.message)
+    );
+    
     res.status(201).json({ success: true, message: 'Registered successfully', data: banker });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
 });
 
-router.post('/login', async (req, res) => {
+router.post('/login', authLimiter, async (req, res) => {
   try {
     let { email, password } = req.body;
     if (!email || !password) {

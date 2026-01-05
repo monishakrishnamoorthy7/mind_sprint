@@ -40,8 +40,28 @@ function LoginModal({ show, userType, onClose, onLoginSuccess }) {
         localStorage.setItem('userEmail', email)
         localStorage.setItem('userType', userType)
         localStorage.setItem('isLoggedIn', 'true')
+        
+        // Store token (IMPORTANT for authentication)
+        if (response.data && response.data.token) {
+          localStorage.setItem('token', response.data.token)
+        }
+        
+        // Store user/farmer ID
         if (response.data && response.data._id) {
           localStorage.setItem('userId', response.data._id)
+          if (userType === 'farmer') {
+            localStorage.setItem('farmerId', response.data._id)
+          } else {
+            localStorage.setItem('bankerId', response.data._id)
+          }
+        }
+        
+        // Store additional info
+        if (response.data && response.data.email) {
+          localStorage.setItem('email', response.data.email)
+        }
+        if (response.data && response.data.phone) {
+          localStorage.setItem('phone', response.data.phone)
         }
         
         onLoginSuccess()

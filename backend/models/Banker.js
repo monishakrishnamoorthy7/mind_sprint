@@ -27,7 +27,9 @@ const bankerSchema = new mongoose.Schema({
   collectionReminders: { type: Boolean, default: true },
   isActive: { type: Boolean, default: true },
   isVerified: { type: Boolean, default: false },
-  lastLogin: { type: Date, default: null }
+  lastLogin: { type: Date, default: null },
+  resetPasswordToken: { type: String, select: false },
+  resetPasswordExpires: { type: Date, select: false }
 }, { timestamps: true });
 
 // Hash password before save; use async/await and return a Promise

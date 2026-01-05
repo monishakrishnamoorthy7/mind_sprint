@@ -212,6 +212,49 @@ export const getAllLoanApplications = async () => {
   }
 };
 
+// ==================== EMI PAYMENT ENDPOINTS ====================
+
+// Process EMI Payment
+export const processEMIPayment = async (loanId, paymentData) => {
+  try {
+    const response = await apiClient.post(`/loans/${loanId}/pay`, paymentData);
+    return response.data;
+  } catch (error) {
+    console.error('Payment API Error:', error.response?.status, error.response?.data);
+    return error.response?.data || { success: false, message: 'Payment processing failed' };
+  }
+};
+
+// Get Payment History for a Loan
+export const getLoanPaymentHistory = async (loanId) => {
+  try {
+    const response = await apiClient.get(`/loans/${loanId}/payments`);
+    return response.data;
+  } catch (error) {
+    return error.response?.data || { success: false, message: 'Failed to fetch payment history' };
+  }
+};
+
+// Get All Payments for a Farmer
+export const getFarmerPayments = async (farmerId) => {
+  try {
+    const response = await apiClient.get(`/loans/payments/farmer/${farmerId}`);
+    return response.data;
+  } catch (error) {
+    return error.response?.data || { success: false, message: 'Failed to fetch payments' };
+  }
+};
+
+// Get EMI Schedule
+export const getEMISchedule = async (loanId) => {
+  try {
+    const response = await apiClient.get(`/loans/${loanId}/emi-schedule`);
+    return response.data;
+  } catch (error) {
+    return error.response?.data || { success: false, message: 'Failed to fetch EMI schedule' };
+  }
+};
+
 // ==================== CHATBOT ENDPOINTS ====================
 
 // Send message to chatbot

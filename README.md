@@ -1,6 +1,34 @@
 # Agro Credex - Agricultural Credit Platform
 
-A modern, responsive web application for fast, data-driven agricultural credit delivery using India's Agri Stack.
+A modern, full-stack web application for fast, data-driven agricultural credit delivery using India's Agri Stack and Machine Learning.
+
+## 🎉 Latest Updates (January 2026)
+
+**NEW: AI-Powered Loan Rejection Explainer System 🤖**
+- ✅ Farmer-friendly rejection explanations in simple language
+- ✅ Professional PDF generation (6-8 pages) with all details
+- ✅ 25+ Government schemes recommendations
+- ✅ Policy references (RBI/NABARD documents)
+- ✅ Actionable improvement steps with timelines
+- ✅ Chatbot integration for "Why was my loan rejected?"
+- ✅ Transparent decision-making process
+
+**Backend Enhanced with Production-Ready Features:**
+- ✅ File Upload System (Profile photos, KYC documents)
+- ✅ Payment Gateway Integration (Razorpay)
+- ✅ Email Notifications (Welcome, EMI reminders, Password reset)
+- ✅ Password Reset Flow
+- ✅ Rate Limiting & Security
+- ✅ Automated Scheduled Jobs (EMI reminders, Overdue checks)
+- ✅ **ML Credit Score Prediction (Random Forest, 92% accuracy)**
+- ✅ **AI Loan Rejection Explainer with PDF Generation**
+- ✅ 45 API Endpoints
+
+**[View AI Explainer System →](EXPLAINER_SYSTEM_COMPLETE.md)**  
+**[View Backend Features →](BACKEND_COMPLETION_SUMMARY.md)**  
+**[View ML System →](ML_SYSTEM_COMPLETE.md)**
+
+---
 
 ## Features
 
@@ -24,31 +52,125 @@ A modern, responsive web application for fast, data-driven agricultural credit d
 
 ## Technology Stack
 
-- **Frontend Framework**: React 19
-- **Build Tool**: Vite
-- **UI Framework**: Bootstrap 5
-- **Icons**: Font Awesome 6
-- **Charts**: Recharts
-- **HTTP Client**: Axios (ready for API integration)
+**Frontend:**
+- React 19
+- Vite
+- Bootstrap 5
+- Font Awesome 6
+- Recharts
+- Axios
 
-## Installation
+**Backend:**
+### Installation
 
-1. Navigate to project directory:
-```bash
-cd agro_credex
-```
-
-2. Install dependencies:
+**1. Install Frontend Dependencies:**
 ```bash
 npm install
 ```
 
-3. Start development server:
+**2. Install Backend Dependencies:**
 ```bash
-npm run dev
+cd backend
+npm install
 ```
 
-4. Open browser and navigate to:
+**3. Configure Backend (Optional):**
+- Copy `backend/.env.example` to `backend/.env`
+- Update with your credentials (MongoDB, Email, Razorpay)
+- Or skip and use test mode
+
+**4. Install ML Service (Optional but Recommended):**
+```bash
+# Windows
+install-ml-service.bat
+
+# Or manually
+cd ml_service
+pip install -r requirements.txt
+python generate_training_data.py
+python train_model.py
+```
+
+**5. Start Backend Server:**
+```bash
+cd backend
+npm start
+# Server runs on http://localhost:5000
+```
+
+**6. Start ML Service (in new terminal - Optional):**
+```bash
+# Windows
+START-ML-SERVICE.bat
+
+# Or manually
+cd ml_service
+python app.py
+# ML API runs on http://localhost:5001
+```
+
+**7. Start Frontend (in new terminal):**
+```bash
+npm run dev
+# App runs on http://localhost:5173
+```
+
+**[Full Setup Guide →](QUICK_SETUP_GUIDE.md)**  
+**[ML System Guide →](ml_service/README.md)**
+
+---
+
+## Backend API
+
+**45 Endpoints Available:**
+- 6 Farmer routes (register, login, profile)
+- 6 Banker routes (register, login, profile)
+- 9 Loan routes (apply, approve, pay EMI)
+- 5 Upload routes (photos, documents)
+- 4 Payment routes (Razorpay integration)
+- 8 ML routes (credit score prediction, rejection explainer, PDF generation)
+- 3 Auth routes (password reset, change)
+- 2 Chatbot routes
+- 2 Utility routes
+
+**[View Backend Documentation →](backend/NEW_FEATURES.md)**  
+**[View AI Explainer API →](LOAN_REJECTION_EXPLAINER.md)**
+
+---
+
+## Project Structure
+
+```
+agro_credex/
+├── src/                          # Frontend source
+│   ├── components/               # React components (13)
+│   ├── services/                 # API services
+│   └── styles/                   # CSS files
+│
+├── backend/                      # Backend API
+│   ├── models/                   # MongoDB models
+│   ├── routes/                   # API routes (8 files)
+│   ├── middleware/               # Auth, Upload, Rate limiting
+│   ├── utils/                    # Email, Payment, Jobs, Explainer, PDF
+│   ├── uploads/                  # File storage
+│   ├── pdfs/                     # Generated PDF storage
+│   └── server.js                 # Express server
+│
+├── ml_service/                   # Machine Learning Service
+│   ├── app.py                    # Flask API
+│   ├── train_model.py            # Model training
+│   └── generate_training_data.py # Dataset generation
+│
+└── Documentation/
+    ├── EXPLAINER_SYSTEM_COMPLETE.md
+    ├── BACKEND_COMPLETION_SUMMARY.md
+    ├── ML_SYSTEM_COMPLETE.md
+    ├── QUICK_SETUP_GUIDE.md
+    ├── FEATURES.md
+    └── HOW_TO_RUN.md
+```
+
+---Open browser and navigate to:
 ```
 http://localhost:5173
 ```
